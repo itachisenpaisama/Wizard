@@ -47,14 +47,14 @@
     return -10 * Math.abs(pred - tricks);
   }
   function effPred(entry) { return (entry.pred || 0) + (entry.wolke || 0); }
-  function newGame(players, ed) {
+  function newGame(players, ed, plusMinus) {
     var total = roundsFor(players.length);
     var rounds = [];
     for (var r = 1; r <= total; r++) {
       rounds.push({ round: r, dealer: (r - 1) % players.length, trump: r === total ? "kein" : "kein", done: false,
         entries: players.map(function () { return { pred: null, tricks: null, wolke: 0, points: null }; }) });
     }
-    return { id: "w" + Date.now().toString(36), date: new Date().toLocaleDateString("de-DE"), players: players, edition: ed, totalRounds: total, round: 1, phase: "play", rounds: rounds, correcting: null, finished: false, winner: [] };
+    return { id: "w" + Date.now().toString(36), date: new Date().toLocaleDateString("de-DE"), players: players, edition: ed, plusMinus: !!plusMinus, totalRounds: total, round: 1, phase: "play", rounds: rounds, correcting: null, finished: false, winner: [] };
   }
   function computeTotals(g) {
     var totals = g.players.map(function () { return 0; });
@@ -89,6 +89,10 @@
     }
     var sum = 0; rd.entries.forEach(function (e) { sum += e.tricks; });
     if (sum !== rd.round) return { ok: false, reason: "sum", sum: sum, need: rd.round };
+    if (g.plusMinus) {
+      var sumPred = 0; rd.entries.forEach(function (e) { sumPred += effPred(e); });
+      if (sumPred === rd.round) return { ok: false, reason: "plusminus", sum: sumPred, need: rd.round };
+    }
     rd.entries.forEach(function (e) {
       var p = effPred(e); if (p < 0) p = 0;
       e.points = pointsFor(p, e.tricks);
@@ -152,6 +156,18 @@
     if (mp.role === "host") return true;
     return playerIdx === mp.myIndex;
   }
+  function standingsHtml(players, totals, rounds, lang) {
+    var hist = '<table class="sheet"><tr><th>' + (lang === "de" ? "Runde" : "Round") + '</th>' + players.map(function (p) { return '<th>' + esc(p.name) + '</th>'; }).join("") + '</tr>';
+    (rounds || []).forEach(function (r) {
+      if (!r.done && r.entries === undefined) return;
+      if (r.done === false) return;
+      hist += '<tr><td>' + r.round + '</td>' + r.entries.map(function (e) { return '<td>' + (e.pred === null || e.pred === undefined ? "" : e.pred + " / " + e.tricks) + '<br><span class="' + (e.points >= 0 ? "pos" : "neg") + '">' + (e.points > 0 ? "+" : "") + e.points + '</span></td>'; }).join("") + '</tr>';
+    });
+    hist += '</table>';
+    return '<table class="sheet"><tr><th>' + (lang === "de" ? "Spieler" : "Player") + '</th><th>' + (lang === "de" ? "Punkte" : "Points") + '</th></tr>' +
+      players.map(function (p, i) { return '<tr><td><span class="dot" style="background:' + COLORS[p.color] + ';display:inline-block;vertical-align:middle;margin-right:6px"></span>' + esc(p.name) + '</td><td class="total">' + totals[i] + '</td></tr>'; }).join("") + '</table>' + hist;
+  }
+  window.WIZARD_STANDINGS = standingsHtml;
   function renderGame() {
     var gc = $("gameCard"); if (!gc) return;
     if (!game) { gc.classList.add("hidden"); $("setupCard").classList.remove("hidden"); return; }
@@ -164,7 +180,7 @@
     $("roundInfo").textContent = (lang === "de" ? "Geber: " : "Dealer: ") + game.players[rd.dealer].name + "  •  " + (lang === "de" ? "Karten je Person: " : "Cards each: ") + rd.round;
     $("trumpSelect").value = rd.trump || "kein";
     $("dealerChip").textContent = (lang === "de" ? "Geber " : "Dealer ") + game.players[rd.dealer].name;
-    $("cloudHint").style.display = game.edition === "jubilaeum" ? "" : "none";
+    $("cloudHint").hidden = game.edition !== "jubilaeum";
     var grid = $("entryGrid");
     grid.innerHTML = game.players.map(function (p, i) {
       var e = rd.entries[i];
@@ -177,16 +193,16 @@
         '<div><label>' + (lang === "de" ? "Vorhersage" : "Prediction") + '</label><input type="number" min="0" max="' + rd.round + '" data-pred="' + i + '" value="' + (e.pred === null ? "" : e.pred) + '"' + dis + '></div>' +
         '<div><label>' + (lang === "de" ? "Stiche" : "Tricks") + '</label><input type="number" min="0" max="' + rd.round + '" data-tricks="' + i + '" value="' + (e.tricks === null ? "" : e.tricks) + '"' + dis + '></div>' +
         wolkeSel + '</div>' +
-        '<div class="pts">' + (pts === null ? "" : (lang === "de" ? "Punkte diese Runde: " : "Points this round: ") + (pts > 0 ? "+" : "") + pts) + '</div></div>';
+        '<div class="pts">' + (pts === null ? "&nbsp;" : (lang === "de" ? "Punkte diese Runde: " : "Points this round: ") + (pts > 0 ? "+" : "") + pts) + '</div></div>';
     }).join("");
     grid.querySelectorAll("[data-pred]").forEach(function (inp) { inp.addEventListener("change", function () { onEntryChange(Number(inp.getAttribute("data-pred")), "pred", inp.value); }); });
     grid.querySelectorAll("[data-tricks]").forEach(function (inp) { inp.addEventListener("change", function () { onEntryChange(Number(inp.getAttribute("data-tricks")), "tricks", inp.value); }); });
     grid.querySelectorAll("[data-wolke]").forEach(function (sel) { sel.addEventListener("change", function () { onEntryChange(Number(sel.getAttribute("data-wolke")), "wolke", sel.value); }); });
     var sumPred = 0, sumTricks = 0, filled = true;
     rd.entries.forEach(function (e) { if (e.pred !== null) sumPred += effPred(e); if (e.tricks !== null) sumTricks += e.tricks; else filled = false; if (e.pred === null) filled = false; });
-    $("sumWarn").innerHTML = filled
-      ? '<div class="' + (sumTricks === rd.round ? "ok" : "warn") + '">' + (lang === "de" ? "Summe Vorhersagen: " + sumPred + ", Summe Stiche: " + sumTricks + " von " + rd.round + " Stichen." : "Sum of predictions: " + sumPred + ", sum of tricks: " + sumTricks + " of " + rd.round + " tricks.") + '</div>'
-      : "";
+    $("sumWarn").innerHTML = '<div class="' + (filled ? (sumTricks === rd.round ? "ok" : "warn") : "ok") + '">' + (filled
+      ? (lang === "de" ? "Summe Vorhersagen: " + sumPred + ", Summe Stiche: " + sumTricks + " von " + rd.round + " Stichen." : "Sum of predictions: " + sumPred + ", sum of tricks: " + sumTricks + " of " + rd.round + " tricks.")
+      : (lang === "de" ? "Trage Vorhersage und Stiche ein, die Summe der Stiche muss " + rd.round + " sein." : "Enter prediction and tricks, the sum of tricks must be " + rd.round + ".")) + '</div>';
     $("btnFinishRound").textContent = game.correcting !== null && game.correcting !== undefined
       ? (lang === "de" ? "Korrektur speichern" : "Save correction")
       : (lang === "de" ? "Runde abschließen" : "Finish round");
@@ -195,15 +211,11 @@
     if (game.finished) {
       wb.innerHTML = '<div class="banner">' + (lang === "de" ? "Gewinner: " : "Winner: ") + esc(game.winner.join(", ")) + '  •  ' + Math.max.apply(null, totals) + ' ' + (lang === "de" ? "Punkte" : "points") + '</div>';
     } else wb.innerHTML = "";
-    $("totalsBox").innerHTML = '<table class="sheet"><tr><th>' + (lang === "de" ? "Spieler" : "Player") + '</th><th>' + (lang === "de" ? "Punkte" : "Points") + '</th></tr>' +
-      game.players.map(function (p, i) { return '<tr><td><span class="dot" style="background:' + COLORS[p.color] + ';display:inline-block;vertical-align:middle;margin-right:6px"></span>' + esc(p.name) + '</td><td class="total">' + totals[i] + '</td></tr>'; }).join("") + '</table>';
-    var hist = '<table class="sheet"><tr><th>' + (lang === "de" ? "Runde" : "Round") + '</th>' + game.players.map(function (p) { return '<th>' + esc(p.name) + '</th>'; }).join("") + '</tr>';
-    game.rounds.forEach(function (r) {
-      if (!r.done) return;
-      hist += '<tr><td>' + r.round + '</td>' + r.entries.map(function (e) { return '<td>' + (e.pred === null ? "" : effPred(e) + " / " + e.tricks) + '<br><span class="' + (e.points >= 0 ? "pos" : "neg") + '">' + (e.points > 0 ? "+" : "") + e.points + '</span></td>'; }).join("") + '</tr>';
+    var doneRounds = game.rounds.filter(function (r) { return r.done; }).map(function (r) {
+      return { round: r.round, done: true, entries: r.entries.map(function (e) { return { pred: effPred(e), tricks: e.tricks, points: e.points }; }) };
     });
-    hist += '</table>';
-    $("historyTable").innerHTML = hist;
+    $("totalsBox").innerHTML = standingsHtml(game.players, totals, doneRounds, lang);
+    $("historyTable").innerHTML = "";
     var cr = $("correctRound");
     cr.innerHTML = game.rounds.filter(function (r) { return r.done; }).map(function (r) { return '<option value="' + (r.round - 1) + '">' + (lang === "de" ? "Runde " : "Round ") + r.round + '</option>'; }).join("");
     $("correctBox").classList.toggle("hidden", game.rounds.filter(function (r) { return r.done; }).length === 0);
@@ -238,29 +250,58 @@
       else if (cardFilter === "sonder") html += '<p class="muted">Sonderkarten sind nur in der 30 Jahre Edition sichtbar. Schalte oben auf 30 Jahre Edition um.</p>';
     }
     $("gallery").innerHTML = html;
+    document.querySelectorAll("#gallery [data-card]").forEach(function (b) { b.addEventListener("click", function () { var c = (window.WIZARD_CARDS || []).filter(function (x) { return x.id === b.getAttribute("data-card"); })[0]; if (c) openCardPopup(c, null); }); });
+    document.querySelectorAll("#gallery [data-special]").forEach(function (b) { b.addEventListener("click", function () { var sp = (window.WIZARD_SPECIAL || []).filter(function (x) { return x.id === b.getAttribute("data-special"); })[0]; if (sp) openCardPopup(null, sp); }); });
     var count = list.length + ((cardFilter === "alle" || cardFilter === "sonder") && showSpecial ? special.length : 0);
     $("cardCount").textContent = lang === "de" ? count + " Karten in dieser Ansicht, insgesamt 60 Karten plus 9 Sonderkarten in der 30 Jahre Edition." : count + " cards in this view, 60 cards plus 9 special cards in the 30 years edition in total.";
     $("specialBox").innerHTML = showSpecial
       ? '<h3 style="margin-top:18px">' + (lang === "de" ? "Sonderkarten, 30 Jahre Edition" : "Special cards, 30 years edition") + '</h3><p class="muted">' + (lang === "de" ? "Alle 9 Sonderkarten mit Effekt in eigenen Worten. Die genaue Wirkung im Zweifel im offiziellen Heft der Box nachlesen." : "All 9 special cards with effect in own words. If in doubt, check the exact effect in the official booklet in the box.") + '</p>'
       : "";
   }
-  function colorOf(c) { var m = {}; (window.WIZARD_COLORS || []).forEach(function (x) { m[x.id] = x; }); return m[c.color] || { css: "#888", dark: "#444" }; }
+  function colorOf(c) { var m = {}; (window.WIZARD_COLORS || []).forEach(function (x) { m[x.id] = x; }); return m[c.color] || { css: "#888", dark: "#444", de: "", en: "" }; }
   function artFor(c) { try { return window.WIZARD_ART ? window.WIZARD_ART.cardArt(c, lang) : ""; } catch (e) { return ""; } }
   function artForSpecial(s) { try { return window.WIZARD_ART ? window.WIZARD_ART.specialArt(s, lang) : ""; } catch (e) { return ""; } }
   function roleName(c) { try { return window.WIZARD_ART ? window.WIZARD_ART.roleOf(c.value, lang) : ""; } catch (e) { return ""; } }
   function cardHtml(c) {
-    if (c.kind === "zauberer") return '<div class="wcard wizard"><div class="num">Z</div><div class="art">' + artFor(c) + '</div><div><div class="cname">' + (lang === "de" ? "Zauberer" : "Wizard") + '</div><div class="folk">' + (lang === "de" ? "Gewinnt jeden Stich" : "Wins every trick") + '</div></div><div class="sym">✦</div></div>';
-    if (c.kind === "narr") return '<div class="wcard jester"><div class="num">N</div><div class="art">' + artFor(c) + '</div><div><div class="cname">' + (lang === "de" ? "Narr" : "Jester") + '</div><div class="folk">' + (lang === "de" ? "Verliert jeden Stich" : "Loses every trick") + '</div></div><div class="sym">☺</div></div>';
     var col = colorOf(c);
-    return '<div class="wcard" style="border-top-color:' + col.css + '"><div class="num" style="color:' + col.css + '">' + c.value + '</div><div class="art">' + artFor(c) + '</div><div><div class="cname">' + (lang === "de" ? c.de : c.en) + ' • ' + roleName(c) + '</div><div class="folk">' + (lang === "de" ? c.folkDe : c.folkEn) + '</div></div><div class="sym">●</div></div>';
+    if (c.kind === "zauberer") return '<button class="wcard wizard" type="button" data-card="' + esc(c.id) + '" style="border-top-color:' + col.css + '"><span class="num" style="color:' + col.css + '">Z</span><span class="art">' + artFor(c) + '</span><span><span class="cname">' + esc(lang === "de" ? c.de : c.en) + '</span><span class="stats">' + esc(lang === "de" ? c.folkDe : c.folkEn) + ' • ' + esc(colorOf(c).de || "") + '</span></span></button>';
+    if (c.kind === "narr") return '<button class="wcard jester" type="button" data-card="' + esc(c.id) + '" style="border-top-color:' + col.css + '"><span class="num" style="color:' + col.css + '">N</span><span class="art">' + artFor(c) + '</span><span><span class="cname">' + esc(lang === "de" ? c.de : c.en) + '</span><span class="stats">' + esc(lang === "de" ? c.folkDe : c.folkEn) + ' • ' + esc(colorOf(c).de || "") + '</span></span></button>';
+    return '<button class="wcard" type="button" data-card="' + esc(c.id) + '" style="border-top-color:' + col.css + '"><span class="num" style="color:' + col.css + '">' + c.value + '</span><span class="art">' + artFor(c) + '</span><span><span class="cname">' + esc(lang === "de" ? c.de : c.en) + ' • ' + esc(roleName(c)) + '</span><span class="stats">' + esc(lang === "de" ? c.folkDe : c.folkEn) + '</span></span></button>';
   }
   function specialHtml(s) {
-    var note = "";
-    if (s.id === "vampir" || s.id === "werwolf") {
-      note = '<div class="effect" style="margin-top:6px;padding:8px;border:1px solid #33507a;border-radius:6px;background:#e8edf3">' + (lang === "de" ? "Sonderfall: Werwolf als Trumpfkarte und Vampir wird gespielt. Neue Karte wird sofort aufgedeckt, sie bestimmt den Trumpf, der Vampir kopiert sie. Details stehen im Regelbuch unter Interaktionen und Sonderfälle." : "Special case: Werewolf as trump card and Vampire is played. A new card is revealed at once, it sets trump, the Vampire copies it. Details are in the rule book under Interactions and special cases.") + '</div>';
-    }
-    return '<div class="wcard special"><div class="num">' + (s.value ? s.value : "★") + '</div><div class="art">' + artForSpecial(s) + '</div><div><div class="cname">' + (lang === "de" ? s.de : s.en) + '</div><div class="effect">' + (lang === "de" ? s.effectDe : s.effectEn) + '</div>' + note + '</div><div class="sym">✦</div></div>';
+    return '<button class="wcard special" type="button" data-special="' + esc(s.id) + '"><span class="num">' + (s.value ? s.value : "★") + '</span><span class="art">' + artForSpecial(s) + '</span><span><span class="cname">' + esc(lang === "de" ? s.de : s.en) + '</span><span class="stats">' + (lang === "de" ? "Sonderkarte" : "Special card") + (s.value ? " • Wert " + s.value : "") + '</span></span></button>';
   }
+  function openCardPopup(card, special) {
+    var modal = $("cardModal"); var box = $("cardModalBox"); if (!modal || !box) return;
+    var title, art, stats, effect, insp, trump;
+    if (special) {
+      title = lang === "de" ? special.de : special.en;
+      art = artForSpecial(special);
+      stats = (lang === "de" ? "Sonderkarte" : "Special card") + (special.value ? " • Wert " + special.value : " • kein Zahlenwert");
+      effect = lang === "de" ? special.effectDe : special.effectEn;
+      insp = lang === "de" ? (special.inspDe || "") : (special.inspEn || "");
+      trump = lang === "de" ? "Trumpf Aufdeckung: siehe Regelbuch, Abschnitt Interaktionen und Sonderfälle." : "Trump reveal: see the rule book, section Interactions and special cases.";
+      if (special.id === "vampir" || special.id === "werwolf") trump = lang === "de" ? "Sonderfall: Werwolf als Trumpfkarte und Vampir wird gespielt. Neue Karte wird sofort aufgedeckt, sie bestimmt den Trumpf, der Vampir kopiert sie. Details stehen im Regelbuch unter Interaktionen und Sonderfälle." : "Special case: Werewolf as trump card and Vampire is played. A new card is revealed at once, it sets trump, the Vampire copies it. Details are in the rule book under Interactions and special cases.";
+    } else {
+      title = lang === "de" ? card.de : card.en;
+      art = artFor(card);
+      if (card.kind === "zauberer") { stats = (lang === "de" ? card.folkDe : card.folkEn) + " • " + (lang === "de" ? "Gewinnt jeden Stich" : "Wins every trick"); effect = lang === "de" ? "Zauberer gewinnen jeden Stich, außer der Drache liegt auch im Stich. Sie dürfen immer gespielt werden, auch wenn du bedienen könntest." : "Wizards win every trick, unless the Dragon is also in the trick. They may always be played, even if you could follow suit."; }
+      else if (card.kind === "narr") { stats = (lang === "de" ? card.folkDe : card.folkEn) + " • " + (lang === "de" ? "Verliert jeden Stich" : "Loses every trick"); effect = lang === "de" ? "Narren verlieren jeden Stich, nur wenn ausschließlich Narren im Stich liegen, gewinnt der erste Narr. Sie dürfen immer gespielt werden." : "Jesters lose every trick, only if the trick holds Jesters alone does the first Jester win. They may always be played."; }
+      else { stats = (lang === "de" ? card.folkDe : card.folkEn) + " • " + roleName(card) + " • Wert " + card.value; effect = lang === "de" ? "Zahlenkarte, Wert " + card.value + ". Höhere Zahlen schlagen niedrigere Zahlen derselben Farbe, Trumpf schlägt alle anderen Farben." : "Number card, value " + card.value + ". Higher numbers beat lower numbers of the same colour, trump beats all other colours."; }
+      insp = lang === "de" ? (card.inspDe || "") : (card.inspEn || "");
+      trump = lang === "de" ? "Trumpf Aufdeckung: Zahlenkarte bestimmt die Farbe, Zauberer bestimmt den Trumpf, Narr bedeutet kein Trumpf." : "Trump reveal: a number card sets the colour, a Wizard chooses trump, a Jester means no trump.";
+    }
+    box.innerHTML = '<div class="card-popup-art">' + art + '</div><h3 style="margin-top:0">' + esc(title) + '</h3>' +
+      '<p class="card-popup-stats">' + esc(stats) + '</p>' +
+      '<p>' + esc(effect) + '</p>' +
+      (insp ? '<p class="small">' + esc(insp) + '</p>' : '') +
+      '<p class="small">' + esc(trump) + '</p>' +
+      '<div class="row"><button class="btn" type="button" id="btnCardClose">Schließen</button></div>';
+    modal.classList.add("open"); modal.style.display = "flex";
+    var close = $("btnCardClose"); if (close) close.addEventListener("click", closeCardPopup);
+  }
+  function closeCardPopup() { var m = $("cardModal"); if (m) { m.classList.remove("open"); m.style.display = "none"; } }
+  window.WIZARD_POPUP = { open: openCardPopup, close: closeCardPopup };
   function renderRules() {
     var data = window.WIZARD_RULES || {};
     var secs = data[lang] || data.de || [];
@@ -438,23 +479,26 @@
   function mpStartGameFromLobby() {
     var players = mp.lobby.map(function (p, i) { return { name: p.name, color: p.color || (i % COLORS.length) }; });
     if (players.length < 2) { toast(lang === "de" ? "Mindestens 2 Spieler nötig." : "At least 2 players needed."); return; }
-    game = newGame(players, edition);
+    var pm2 = $("pmScore"); game = newGame(players, edition, pm2 ? pm2.checked : false);
     persistGame(); renderGame(); mpBroadcastState(); show("play");
     toast(lang === "de" ? "Partie gestartet." : "Game started.");
   }
 
   /* ---------- Events ---------- */
   function bind() {
+    var cm = $("cardModal");
+    if (cm) cm.addEventListener("click", function (e) { if (e.target === cm) closeCardPopup(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeCardPopup(); });
     document.querySelectorAll("#tabs .tabbtn").forEach(function (b) { b.addEventListener("click", function () { show(b.getAttribute("data-nav")); }); });
     $("btnLang").addEventListener("click", function () { lang = lang === "de" ? "en" : "de"; save(LS.lang, lang); applyLang(); renderSetup(); renderGame(); renderGallery(); renderRules(); renderSaved(); renderMp(); });
     $("btnEdition").addEventListener("click", function () { edition = edition === "klassik" ? "jubilaeum" : "klassik"; save(LS.edition, edition); applyLang(); renderSetup(); renderGallery(); renderGame(); });
     document.querySelectorAll("#editionRow .btn").forEach(function (b) { b.addEventListener("click", function () { edition = b.getAttribute("data-edition"); save(LS.edition, edition); applyLang(); renderSetup(); renderGallery(); renderGame(); }); });
     $("btnAddPlayer").addEventListener("click", function () { if (setupPlayers.length < 6) { setupPlayers.push({ name: "Spieler " + (setupPlayers.length + 1), color: setupPlayers.length % COLORS.length }); renderSetup(); } });
-    $("btnDemo").addEventListener("click", function () { setupPlayers = [{ name: "Farid", color: 0 }, { name: "Mark", color: 1 }, { name: "Karina", color: 2 }, { name: "Mila", color: 3 }]; renderSetup(); toast(lang === "de" ? "Beispiel mit 4 Spielern geladen." : "Example with 4 players loaded."); });
+    $("btnDemo").addEventListener("click", function () { setupPlayers = [{ name: "Spieler 1", color: 0 }, { name: "Spieler 2", color: 1 }, { name: "Spieler 3", color: 2 }, { name: "Spieler 4", color: 3 }]; renderSetup(); toast(lang === "de" ? "Beispiel mit 4 Spielern geladen." : "Example with 4 players loaded."); });
     $("btnStart").addEventListener("click", function () {
       var players = setupPlayers.map(function (p) { return { name: (p.name || "").trim() || "Spieler", color: p.color }; });
       if (players.length < 2) { toast(lang === "de" ? "Mindestens 2 Spieler nötig." : "At least 2 players needed."); return; }
-      game = newGame(players, edition); persistGame(); renderGame(); show("play");
+      var pm = $("pmScore"); game = newGame(players, edition, pm ? pm.checked : false); persistGame(); renderGame(); show("play");
     });
     $("btnResume").addEventListener("click", function () { renderGame(); show("play"); });
     $("btnNewGame").addEventListener("click", function () { game = null; try { localStorage.removeItem(LS.game); } catch (e) {} renderSetup(); renderGame(); show("play"); });
@@ -474,6 +518,7 @@
       if (!res.ok) {
         if (res.reason === "missing") toast(lang === "de" ? "Bitte erst alle Vorhersagen und Stiche eintragen." : "Please enter all predictions and tricks first.");
         else if (res.reason === "sum") toast((lang === "de" ? "Summe der Stiche muss " : "Sum of tricks must be ") + res.need + (lang === "de" ? " sein, aktuell " : ", now ") + res.sum + ".");
+        else if (res.reason === "plusminus") toast(lang === "de" ? "Plus minus Eins: die Summe der Ansagen darf nicht " + res.need + " sein, aktuell " + res.sum + "." : "Plus minus One: the sum of predictions must not be " + res.need + ", now " + res.sum + ".");
         return;
       }
       if (game.correcting !== null && game.correcting !== undefined) {
@@ -516,7 +561,7 @@
     if (q) { $("mpCode").value = String(q).toUpperCase(); show("mp"); }
   }
 
-  window.WIZARD = { pointsFor: pointsFor, roundsFor: roundsFor, newGame: newGame, computeTotals: computeTotals, applyEntry: applyEntry, finishRound: finishRound, effPred: effPred };
+  window.WIZARD = { pointsFor: pointsFor, roundsFor: roundsFor, newGame: newGame, computeTotals: computeTotals, applyEntry: applyEntry, finishRound: finishRound, effPred: effPred, standingsHtml: standingsHtml };
   bind();
   applyLang();
   renderSetup();

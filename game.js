@@ -445,7 +445,7 @@
   var DG = {
     engine: null, mode: "pass", role: null, myIndex: -1, code: "", lobby: [],
     peer: null, conns: {}, hostConn: null, remoteState: null, myHand: [],
-    players: [{ name: "Farid", color: 0 }, { name: "Mark", color: 1 }, { name: "Karina", color: 2 }, { name: "Mila", color: 3 }],
+    players: [{ name: "Spieler 1", color: 0 }, { name: "Spieler 2", color: 1 }, { name: "Spieler 3", color: 2 }, { name: "Spieler 4", color: 3 }],
     edition: "klassik", plusMinus: false, handRevealed: false, lastActor: null, witchHand: null, lang: "de"
   };
   var COLORS = ["#8a6d1f", "#9a3d3d", "#2f6b4a", "#33507a", "#5b6470", "#7a5a6b"];
@@ -644,6 +644,14 @@
       '<span><span class="cname">' + esc(cardLabel(c)) + '</span><br><span class="folk">' + esc(c.folkDe || "") + '</span></span>' +
       (legal ? '' : '<span class="why">' + (reason === "follow" ? "Farbe muss bedient werden." : "") + '</span>') + '</button>';
   }
+  function trumpCardHtml(S) {
+    var c = S.trumpCard;
+    if (!c) return '<div class="num">–</div><div class="cname">Kein Trumpf</div><div class="art" style="border:1px dashed var(--line);border-radius:6px;height:78px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px">Leere Karte</div>';
+    var top = cardTopColor(c);
+    var val = c.kind === "zahl" ? c.value : (c.kind === "zauberer" ? "Z" : (c.kind === "narr" ? "N" : "★"));
+    var art = c.kind === "sonder" ? artSpecial(c) : artFor(c);
+    return '<div class="num" style="color:' + top + '">' + val + '</div><div class="art">' + art + '</div><div class="cname">' + esc(cardLabel(c)) + '</div><div class="folk" style="font-size:11px;color:var(--muted)">' + esc(c.folkDe || "") + '</div>';
+  }
   function renderDG() {
     var board = $("dgBoard"); if (!board) return;
     var S = stateNow();
@@ -656,7 +664,7 @@
     if (DG.mode === "peer" && DG.role === "host") isMyTurn = actor === 0;
     var html = '<div class="dg-board">';
     html += '<div class="row" style="justify-content:space-between"><h2 style="margin:0">Runde ' + S.round + ' von ' + S.totalRounds + '</h2><span class="chip">' + (S.edition === "jubilaeum" ? "30 Jahre Edition" : "Klassik") + '</span></div>';
-    html += '<p class="muted">Geber: ' + esc(S.players[S.dealer].name) + ' • Trumpf: ' + (S.trump ? TRUMP_DE[S.trump] : "Kein Trumpf") + (S.trumpCard ? ' • Trumpfkarte: ' + esc(cardLabel(S.trumpCard)) : "") + ' • Stich ' + Math.max(1, S.trickNo) + ' von ' + S.round + '</p>';
+    html += '<div class="dg-trump-wrap"><div class="dg-trump-card' + (S.trumpCard ? '' : ' empty') + '">' + trumpCardHtml(S) + '</div><div class="dg-trump-info"><p class="muted" style="margin:0">Geber: ' + esc(S.players[S.dealer].name) + ' • Stich ' + Math.max(1, S.trickNo) + ' von ' + S.round + '</p><p style="margin:6px 0 0"><strong>Trumpf: ' + (S.trump ? TRUMP_DE[S.trump] : "Kein Trumpf") + '</strong></p><p class="muted" style="margin:4px 0 0">' + (S.trumpCard ? 'Trumpfkarte liegt offen in der Tischmitte.' : 'Keine Trumpfkarte in dieser Runde.') + '</p></div></div>';
     html += '<div class="dg-players">' + S.players.map(function (p, i) {
       var eff = S.bids[i] === null ? null : S.bids[i] + (S.bidAdj[i] || 0);
       return '<div class="dg-player' + (actor === i && S.phase !== "done" ? ' active' : '') + '"><div class="pname"><span class="dot" style="background:' + COLORS[p.color] + ';display:inline-block;vertical-align:middle;margin-right:6px"></span>' + esc(p.name) + '</div>' +
@@ -669,11 +677,15 @@
       var as = play.as ? " als " + play.as : "";
       return '<div class="slot filled"><strong>' + esc(p.name) + '</strong><br>' + esc(cardLabel(play.card)) + col + as + '</div>';
     }).join("") + '</div></div>';
+    if (window.WIZARD_STANDINGS) {
+      var histRounds = (S.history || []).map(function (h) { return { round: h.round, done: true, entries: h.entries }; });
+      html += '<div><h3>Gesamtstand</h3><div id="dgStandings">' + window.WIZARD_STANDINGS(S.players, S.totals, histRounds, lang()) + '</div></div>';
+    }
     if (S.phase === "done") {
       html += '<div class="banner">Gewinner: ' + esc(S.winner.join(", ")) + ' • ' + Math.max.apply(null, S.totals) + ' Punkte</div>';
       html += '<div class="row"><button class="btn" type="button" id="btnDgNew">Neues digitales Spiel</button></div>';
     } else {
-      html += '<div id="dgAction"></div><div id="dgHandWrap"></div>';
+      html += '<div id="dgAction" class="dg-action-fixed"></div><div id="dgHandWrap"></div>';
     }
     html += '<div><h3>Verlauf</h3><div class="dg-log">' + S.log.map(function (l) { return esc(l); }).join("<br>") + '</div></div>';
     html += '</div>';
@@ -807,7 +819,7 @@
     var add = $("btnDgAddPlayer");
     if (add) add.addEventListener("click", function () { if (DG.players.length < 6) { DG.players.push({ name: "Spieler " + (DG.players.length + 1), color: DG.players.length % COLORS.length }); renderDGSetup(); } });
     var demo = $("btnDgDemo");
-    if (demo) demo.addEventListener("click", function () { DG.players = [{ name: "Farid", color: 0 }, { name: "Mark", color: 1 }, { name: "Karina", color: 2 }, { name: "Mila", color: 3 }]; renderDGSetup(); });
+    if (demo) demo.addEventListener("click", function () { DG.players = [{ name: "Spieler 1", color: 0 }, { name: "Spieler 2", color: 1 }, { name: "Spieler 3", color: 2 }, { name: "Spieler 4", color: 3 }]; renderDGSetup(); });
     document.querySelectorAll("#dgEditionRow .btn").forEach(function (b) { b.addEventListener("click", function () { DG.edition = b.getAttribute("data-edition"); document.querySelectorAll("#dgEditionRow .btn").forEach(function (x) { x.classList.toggle("on", x === b); }); }); });
     document.querySelectorAll("[data-dg-mode]").forEach(function (b) { b.addEventListener("click", function () { DG.mode = b.getAttribute("data-dg-mode"); document.querySelectorAll("[data-dg-mode]").forEach(function (x) { x.classList.toggle("on", x === b); }); $("dgPeerBox").style.display = DG.mode === "peer" ? "" : "none"; }); });
     var pm = $("dgPlusMinus");

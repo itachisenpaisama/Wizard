@@ -43,6 +43,7 @@
 <button class="btn ghost small" type="button" data-edition="jubilaeum">30 Jahre Edition, 60 plus 9 Karten</button>
 </div>
 <p class="small" id="roundsInfo"></p>
+<label class="lbl"><input type="checkbox" id="pmScore" style="width:auto"> Variante Plus minus Eins, die Summe der Ansagen darf nicht der Stichzahl entsprechen</label>
 <div class="row" style="margin-top:12px">
 <button class="btn" type="button" id="btnStart">Partie starten</button>
 <button class="btn ghost" type="button" id="btnResume" style="display:none">Laufende Partie fortsetzen</button>
@@ -117,9 +118,9 @@
 <label class="lbl"><input type="checkbox" id="dgPlusMinus" style="width:auto"> Variante Plus minus Eins, die Summe der Ansagen darf nicht der Stichzahl entsprechen</label>
 <div id="dgPeerBox" style="display:none">
 <label class="lbl">Dein Name</label>
-<input type="text" id="dgName" placeholder="Zum Beispiel Farid">
+<input type="text" id="dgName" placeholder="Spieler 1">
 <label class="lbl">Session Code</label>
-<input type="text" id="dgCode" placeholder="Zum Beispiel K7Q2M" maxlength="6">
+<input type="text" id="dgCode" placeholder="K7Q2M" maxlength="6">
 <div class="row" style="margin-top:10px">
 <button class="btn" type="button" id="btnDgCreate">Session als Host starten</button>
 <button class="btn ghost" type="button" id="btnDgJoin">Session beitreten</button>
@@ -165,9 +166,9 @@
 <div class="row">
 <div style="flex:1;min-width:220px">
 <label class="lbl">Dein Name</label>
-<input type="text" id="mpName" placeholder="Zum Beispiel Farid">
+<input type="text" id="mpName" placeholder="Spieler 1">
 <label class="lbl">Session Code</label>
-<input type="text" id="mpCode" placeholder="Zum Beispiel K7Q2M" maxlength="6">
+<input type="text" id="mpCode" placeholder="K7Q2M" maxlength="6">
 <div class="row" style="margin-top:10px">
 <button class="btn" type="button" id="btnMpCreate">Session als Host starten</button>
 <button class="btn ghost" type="button" id="btnMpJoin">Session beitreten</button>
@@ -191,6 +192,7 @@
 </main>
 <footer>Wizard, v2, Scorekeeper und digitales Spielen. Regeln als eigene Zusammenfassung, Karten als eigene Zeichnung. Originalspiel Wizard von Ken Fisher, deutsche Ausgabe AMIGO.</footer>
 </div>
+<div class="modal" id="cardModal" style="display:none" role="dialog" aria-modal="true"><div class="mbox" id="cardModalBox"></div></div>
 <div class="toast" id="toast"></div>
 <script src="cards.js"></script>
 <script src="art.js"></script>

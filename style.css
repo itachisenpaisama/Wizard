@@ -111,3 +111,32 @@ a { color: var(--accent); }
 .dg-log { font-size: 13px; color: var(--ink2); line-height: 1.6; max-height: 160px; overflow: auto; border-top: 1px solid var(--line2); padding-top: 8px; }
 .dg-cover { text-align: center; padding: 28px 12px; border: 1px dashed var(--line); border-radius: 8px; background: var(--surface2); }
 @media (max-width: 520px) { .app { padding: 10px 10px 40px; } input[type=number] { width: 64px; } .hcard { width: 96px; } }
+
+/* Feedback Runde: feste Höhen, damit sich beim Eingeben nichts verschiebt */
+.entry { min-height: 178px; }
+.entry .fields { min-height: 64px; }
+.entry .pts { min-height: 22px; margin-top: 8px; }
+#sumWarn { min-height: 46px; }
+#sumWarn:empty { min-height: 46px; }
+#cloudHint { min-height: 38px; }
+#cloudHint[hidden] { visibility: hidden; display: block; }
+.dg-action-fixed { min-height: 86px; }
+#dgHandWrap { min-height: 180px; }
+/* Trumpfkarte in der Tischmitte */
+.dg-trump-wrap { display: flex; gap: 14px; align-items: stretch; justify-content: center; border: 1px solid var(--line2); border-radius: 8px; padding: 12px; background: var(--surface2); min-height: 178px; }
+.dg-trump-card { width: 118px; flex: none; background: #fff; border: 1px solid var(--line); border-top: 4px solid #33507a; border-radius: 8px; padding: 8px; text-align: center; }
+.dg-trump-card .num { font-size: 28px; font-weight: 700; line-height: 1; }
+.dg-trump-card .cname { font-size: 12px; font-weight: 700; margin-top: 4px; }
+.dg-trump-card .art { margin: 6px 0; border-radius: 6px; overflow: hidden; border: 1px solid var(--line2); }
+.dg-trump-card .art svg { display: block; width: 100%; height: 78px; }
+.dg-trump-card.empty { border-top-color: #9ca3af; color: var(--muted); }
+.dg-trump-info { flex: 1; min-width: 180px; }
+/* Karten Popup */
+#cardModal { display: none; }
+#cardModal.open { display: flex; }
+.card-popup-art { max-width: 220px; margin: 0 auto 10px; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; background: var(--surface2); }
+.card-popup-art svg { display: block; width: 100%; height: auto; }
+.card-popup-stats { font-size: 14px; line-height: 1.6; }
+.wcard, .hcard { cursor: pointer; }
+.wcard:focus, .hcard:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wcard .stats { font-size: 11px; color: var(--muted); line-height: 1.4; margin-top: 4px; }
