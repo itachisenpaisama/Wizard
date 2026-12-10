@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f4f2">
+<title>Wizard, digital spielen und Block</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+<header class="top">
+<div class="logo">Wizard<small>Digital spielen und Block</small></div>
+<div class="topbtns">
+<button class="tabbtn" type="button" id="btnLang">English</button>
+<button class="tabbtn" type="button" id="btnEdition">30 Jahre Edition</button>
+</div>
+</header>
+<nav class="tabs" id="tabs">
+<button class="tabbtn active" type="button" data-nav="play" data-i18n="navPlay">Spielen</button>
+<button class="tabbtn" type="button" data-nav="digital">Digital spielen</button>
+<button class="tabbtn" type="button" data-nav="cards" data-i18n="navCards">Karten</button>
+<button class="tabbtn" type="button" data-nav="rules" data-i18n="rules">Regeln</button>
+<button class="tabbtn" type="button" data-nav="mp" data-i18n="navMp">Mehrgeräte</button>
+<button class="tabbtn" type="button" data-nav="history" data-i18n="navHistory">Verlauf</button>
+</nav>
+
+<main>
+<section class="view active" id="view_play">
+<div class="card" id="setupCard">
+<h1 data-i18n="setupTitle">Neue Partie</h1>
+<p class="muted" data-i18n="setupText">Lege die Spieler an, wähle die Edition und starte. Die Runden und der Geber wechseln automatisch. Diese App ersetzt den Papierblock, das Spielen selbst läuft weiter mit echten Karten am Tisch.</p>
+<label class="lbl" data-i18n="playersLabel">Spieler, 2 bis 6</label>
+<div id="playerSetup"></div>
+<div class="row">
+<button class="btn ghost small" type="button" id="btnAddPlayer">Spieler hinzufügen</button>
+<button class="btn ghost small" type="button" id="btnDemo">Beispiel mit 4 Spielern laden</button>
+</div>
+<label class="lbl" data-i18n="editionLabel">Edition</label>
+<div class="row" id="editionRow">
+<button class="btn ghost small" type="button" data-edition="klassik">Klassik, 60 Karten</button>
+<button class="btn ghost small" type="button" data-edition="jubilaeum">30 Jahre Edition, 60 plus 9 Karten</button>
+</div>
+<p class="small" id="roundsInfo"></p>
+<div class="row" style="margin-top:12px">
+<button class="btn" type="button" id="btnStart">Partie starten</button>
+<button class="btn ghost" type="button" id="btnResume" style="display:none">Laufende Partie fortsetzen</button>
+</div>
+</div>
+
+<div class="card hidden" id="gameCard">
+<div class="row" style="justify-content:space-between">
+<h2 id="gameTitle" style="margin:0">Partie</h2>
+<span class="chip" id="gameEditionChip"></span>
+</div>
+<p class="muted" id="roundInfo"></p>
+<div class="row">
+<label class="lbl" style="margin:0" data-i18n="trumpLabel">Trumpf diese Runde</label>
+<select id="trumpSelect" style="width:180px">
+<option value="kein">Kein Trumpf</option>
+<option value="gelb">Gelb</option>
+<option value="rot">Rot</option>
+<option value="gruen">Grün</option>
+<option value="blau">Blau</option>
+</select>
+<span class="chip" id="dealerChip"></span>
+</div>
+<p class="small" id="cloudHint" style="display:none">Hinweis Wolke, 30 Jahre Edition: Wer den Stich mit der Wolke gewinnt, ändert seine Vorhersage um plus 1 oder um minus 1. Trage die Änderung unten als Anpassung ein.</p>
+<div id="sumWarn"></div>
+<h3 data-i18n="predictTitle">Vorhersagen und Stiche</h3>
+<div class="entrygrid" id="entryGrid"></div>
+<div class="row" style="margin-top:12px">
+<button class="btn" type="button" id="btnFinishRound">Runde abschließen</button>
+<button class="btn ghost" type="button" id="btnCorrect">Frühere Runde korrigieren</button>
+</div>
+<div id="correctBox" class="hidden" style="margin-top:12px">
+<label class="lbl">Runde zur Korrektur</label>
+<select id="correctRound" style="width:120px"></select>
+<button class="btn ghost small" type="button" id="btnLoadCorrect">Runde laden</button>
+<p class="small">Beim Speichern werden alle Punkte ab dieser Runde neu berechnet.</p>
+</div>
+<div id="winnerBox"></div>
+<h3 data-i18n="standTitle">Gesamtstand</h3>
+<div id="totalsBox"></div>
+<h3 data-i18n="historyTitle">Verlauf der Runden</h3>
+<div id="historyTable"></div>
+<div class="row" style="margin-top:14px">
+<button class="btn ghost" type="button" id="btnExportText">Als Text sichern</button>
+<button class="btn ghost" type="button" id="btnExportJson">Als Datei sichern</button>
+<button class="btn danger" type="button" id="btnEndGame">Partie beenden und speichern</button>
+<button class="btn ghost" type="button" id="btnNewGame">Neue Partie</button>
+</div>
+</div>
+</section>
+
+<section class="view" id="view_digital">
+<div class="card" id="dgSetupCard">
+<h1>Digital spielen</h1>
+<p class="muted">Spiele Wizard direkt in der App, ohne echte Karten. Wähle Pass and Play auf einem Gerät, dann ist jede Hand verdeckt, bis die Person dran ist. Oder Mehrgeräte, dann bekommt jede Person nur die eigene Hand auf das eigene Gerät, der Host mischt aus und prüft alle Züge.</p>
+<label class="lbl">Spieler, 2 bis 6</label>
+<div id="dgPlayerSetup"></div>
+<div class="row">
+<button class="btn ghost small" type="button" id="btnDgAddPlayer">Spieler hinzufügen</button>
+<button class="btn ghost small" type="button" id="btnDgDemo">Beispiel mit 4 Spielern laden</button>
+</div>
+<label class="lbl">Modus</label>
+<div class="row">
+<button class="btn ghost small on" type="button" data-dg-mode="pass">Pass and Play, ein Gerät</button>
+<button class="btn ghost small" type="button" data-dg-mode="peer">Mehrgeräte, Peer Verbindung</button>
+</div>
+<label class="lbl">Edition</label>
+<div class="row" id="dgEditionRow">
+<button class="btn ghost small on" type="button" data-edition="klassik">Klassik, 60 Karten</button>
+<button class="btn ghost small" type="button" data-edition="jubilaeum">30 Jahre Edition, 60 plus 9 Karten</button>
+</div>
+<label class="lbl"><input type="checkbox" id="dgPlusMinus" style="width:auto"> Variante Plus minus Eins, die Summe der Ansagen darf nicht der Stichzahl entsprechen</label>
+<div id="dgPeerBox" style="display:none">
+<label class="lbl">Dein Name</label>
+<input type="text" id="dgName" placeholder="Zum Beispiel Farid">
+<label class="lbl">Session Code</label>
+<input type="text" id="dgCode" placeholder="Zum Beispiel K7Q2M" maxlength="6">
+<div class="row" style="margin-top:10px">
+<button class="btn" type="button" id="btnDgCreate">Session als Host starten</button>
+<button class="btn ghost" type="button" id="btnDgJoin">Session beitreten</button>
+</div>
+<div id="dgStatus"></div>
+<div id="dgLobby"></div>
+<p class="small">Hinweis: Mehrgeräte braucht eine sichere Seite, also https oder localhost. In einer einzelnen Vorschau Datei über file geht Peer nicht.</p>
+</div>
+<div class="row" style="margin-top:12px">
+<button class="btn" type="button" id="btnDgStart">Digitales Spiel starten</button>
+</div>
+</div>
+<div class="card" id="dgBoard"></div>
+</section>
+
+<section class="view" id="view_cards">
+<div class="card">
+<h2 data-i18n="cardsTitle">Karten Galerie</h2>
+<p class="muted" data-i18n="cardsText">Alle Karten als eigene SVG Zeichnung, inspiriert von den echten Karten. Keine Fotos, keine kopierten Bilder. Jede Zahlenkarte zeigt Fraktion, Rolle und Wert, mit eigenem Bild passend zur Rolle. Farben und Werte sind klar lesbar, damit du am Tisch schnell nachsehen kannst.</p>
+<div class="filterrow" id="cardFilters"></div>
+<p class="small" id="cardCount"></p>
+<div class="gallery" id="gallery"></div>
+<div id="specialBox"></div>
+</div>
+</section>
+
+<section class="view" id="view_rules">
+<div class="card">
+<h2 data-i18n="rulesTitle">Regelbuch</h2>
+<p class="muted" data-i18n="rulesText">Eigene Zusammenfassung in eigenen Worten, kein kopierter Regeltext. Die offizielle Anleitung findest du bei AMIGO.</p>
+<p class="small"><a href="https://blog.amigo-spiele.de/content/ap/rule/06900-DE-AmigoRule.pdf" target="_blank" rel="noopener">Offizielle AMIGO Anleitung, Deutsch, PDF</a></p>
+<div id="rulesBody"></div>
+<p class="small" id="rulesSource"></p>
+</div>
+</section>
+
+<section class="view" id="view_mp">
+<div class="card">
+<h2 data-i18n="mpTitle">Mehrgeräte Modus</h2>
+<p class="muted" data-i18n="mpText">Einer startet eine Session als Host, die anderen joinen mit einem kurzen Code und geben ihre eigene Vorhersage und ihre eigenen Stiche auf ihrem eigenen Gerät ein. Alle sehen denselben Live Stand. Die Verbindung läuft direkt von Gerät zu Gerät, ohne Server und ohne Konto. Die öffentliche Peer Signalisierung hilft nur beim Finden der Geräte, sie speichert keine Namen und keine Punkte.</p>
+<p class="small" id="mpNote">Hinweis: Multiplayer braucht eine sichere Seite, also https oder localhost. In einer einzelnen Vorschau Datei über file geht Peer nicht.</p>
+<div id="mpStatus"></div>
+<div class="row">
+<div style="flex:1;min-width:220px">
+<label class="lbl">Dein Name</label>
+<input type="text" id="mpName" placeholder="Zum Beispiel Farid">
+<label class="lbl">Session Code</label>
+<input type="text" id="mpCode" placeholder="Zum Beispiel K7Q2M" maxlength="6">
+<div class="row" style="margin-top:10px">
+<button class="btn" type="button" id="btnMpCreate">Session als Host starten</button>
+<button class="btn ghost" type="button" id="btnMpJoin">Session beitreten</button>
+</div>
+<button class="btn ghost small" type="button" id="btnMpLeave" style="margin-top:10px">Session verlassen</button>
+</div>
+</div>
+<div id="mpLobby"></div>
+<div id="mpState"></div>
+</div>
+</section>
+
+<section class="view" id="view_history">
+<div class="card">
+<h2 data-i18n="historyTitle2">Gespeicherte Partien</h2>
+<p class="muted">Beendete Partien werden hier lokal auf diesem Gerät gespeichert. Nichts wird hochgeladen.</p>
+<div id="savedList"></div>
+<button class="btn danger small" type="button" id="btnClearHistory">Verlauf löschen</button>
+</div>
+</section>
+</main>
+<footer>Wizard, v2, Scorekeeper und digitales Spielen. Regeln als eigene Zusammenfassung, Karten als eigene Zeichnung. Originalspiel Wizard von Ken Fisher, deutsche Ausgabe AMIGO.</footer>
+</div>
+<div class="toast" id="toast"></div>
+<script src="cards.js"></script>
+<script src="art.js"></script>
+<script src="rules.js"></script>
+<script src="peerjs.min.js"></script>
+<script src="game.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
